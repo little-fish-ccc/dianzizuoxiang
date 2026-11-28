@@ -1,0 +1,10 @@
+node_modules/
+package.json
+package-lock.json
+serve.py
+build_icons.py
+build_single.py
+gen_friends.js
+_shot*.png
+电子佐飨-单文件版.html
+tests/
