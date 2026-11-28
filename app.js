@@ -1,5 +1,5 @@
 /* =============================================================
- * 电子佐飨 · UI 层 app.js   v20261129b
+ * 电子佐飨 · UI 层 app.js   v20261129c
  * 依赖 store.js（window.DZZX）
  * ============================================================= */
 (function () {
@@ -879,7 +879,7 @@
     h.push('<div class="sub-block" style="background:var(--bk-green);border-color:rgba(127,163,67,.45)">');
     h.push('<div class="bt" style="color:var(--hot-d)">② 导入数据</div>');
     h.push('<input type="file" id="importFile" accept=".json,application/json" hidden>');
-    h.push('<button class="btn sm file-pick" data-act="pick-file">📂 选择 .json 备份文件</button>');
+    h.push('<button class="btn sm file-pick" data-act="pick-file">选择 .json 备份文件</button>');
     h.push('<div class="file-name" id="importFileName" hidden></div>');
     h.push('<div class="field" style="margin:0"><label>也可以把 JSON 内容直接粘贴到下面</label>' +
       '<textarea id="importBox" placeholder="{&quot;snacks&quot;:[...],&quot;anime&quot;:[...]}" style="min-height:100px;font-size:11px"></textarea></div>');
