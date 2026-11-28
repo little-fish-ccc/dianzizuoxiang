@@ -1,5 +1,5 @@
 /* =============================================================
- * 电子佐飨 · UI 层 app.js   v20261129a
+ * 电子佐飨 · UI 层 app.js   v20261129b
  * 依赖 store.js（window.DZZX）
  * ============================================================= */
 (function () {
@@ -877,9 +877,12 @@
       '<button class="btn sm" data-act="dl-json">下载 .json</button></div>');
     h.push('</div>');
     h.push('<div class="sub-block" style="background:var(--bk-green);border-color:rgba(127,163,67,.45)">');
-    h.push('<div class="bt" style="color:var(--hot-d)">② 导入数据（把备份 JSON 粘贴到下面）</div>');
-    h.push('<div class="field" style="margin:0"><label>粘贴完整 JSON，再选一种导入方式</label>' +
-      '<textarea id="importBox" placeholder="在此粘贴，例如 {&quot;snacks&quot;:[...],&quot;anime&quot;:[...]}" style="min-height:100px;font-size:11px"></textarea></div>');
+    h.push('<div class="bt" style="color:var(--hot-d)">② 导入数据</div>');
+    h.push('<input type="file" id="importFile" accept=".json,application/json" hidden>');
+    h.push('<button class="btn sm file-pick" data-act="pick-file">📂 选择 .json 备份文件</button>');
+    h.push('<div class="file-name" id="importFileName" hidden></div>');
+    h.push('<div class="field" style="margin:0"><label>也可以把 JSON 内容直接粘贴到下面</label>' +
+      '<textarea id="importBox" placeholder="{&quot;snacks&quot;:[...],&quot;anime&quot;:[...]}" style="min-height:100px;font-size:11px"></textarea></div>');
     h.push('<div class="row"><button class="btn sm" data-act="clear-import">清空</button>' +
       '<button class="btn sm primary" data-act="do-import" data-v="replace">覆盖导入</button>' +
       '<button class="btn sm" data-act="do-import" data-v="merge">合并导入</button></div>');
@@ -894,6 +897,56 @@
     h.push('<p class="tiny muted" style="margin-top:14px">数据存在这个浏览器的本地存储里（key: ' + S.DB_KEY +
       '）。换域名或清缓存会丢——' + expTxt + '，建议每周导出一份。</p>');
     openSheet(h.join(''));
+  }
+
+  /* ---------- 从 .json 文件导入 ---------- */
+
+  /** 统计备份里的记录条数；不是合法备份 JSON 时返回 null */
+  function countRecords(txt) {
+    try {
+      var d = JSON.parse(String(txt).replace(/^\uFEFF/, ''));
+      if (!d || typeof d !== 'object' || Array.isArray(d)) return null;
+      var n = 0;
+      ['snacks', 'anime', 'screen', 'others', 'friends'].forEach(function (k) {
+        if (Array.isArray(d[k])) n += d[k].length;
+      });
+      return n;
+    } catch (err) { return null; }
+  }
+
+  /** 读入文件后把两个导入按钮闪一下，提示「下一步点这里」 */
+  function highlightImportButtons() {
+    var btns = document.querySelectorAll('[data-act="do-import"]');
+    for (var i = 0; i < btns.length; i++) {
+      var b = btns[i];
+      b.classList.remove('pulse');
+      void b.offsetWidth;          // 强制重排，让同一元素能重复播放动画
+      b.classList.add('pulse');
+    }
+  }
+
+  function handleImportFile(input) {
+    var f = input.files && input.files[0];
+    if (!f) return;
+    if (f.size > 8 * 1024 * 1024) { toast('文件太大，请确认是备份 JSON'); input.value = ''; return; }
+    var reader = new FileReader();
+    reader.onload = function () {
+      var txt = String(reader.result || '');
+      var n = countRecords(txt);
+      if (n === null) { toast('这不是有效的备份 JSON'); input.value = ''; return; }
+      var box = $('importBox');
+      if (box) box.value = txt;
+      var nameEl = $('importFileName');
+      if (nameEl) {
+        nameEl.textContent = '已读取 ' + f.name + '（' + n + ' 条记录）';
+        nameEl.removeAttribute('hidden');
+      }
+      highlightImportButtons();
+      toast('已读取 ' + n + ' 条，选覆盖或合并');
+      input.value = '';
+    };
+    reader.onerror = function () { toast('读取失败，改用粘贴'); input.value = ''; };
+    try { reader.readAsText(f, 'utf-8'); } catch (err) { toast('浏览器不支持读取，改用粘贴'); }
   }
 
   function loadDemo() {
@@ -1090,6 +1143,10 @@
           toast('已下载备份');
         } catch (err) { toast('下载失败，请用复制'); }
         break;
+      case 'pick-file':
+        var fileEl = $('importFile');
+        if (fileEl) fileEl.click();
+        break;
       case 'clear-import':
         if ($('importBox')) { $('importBox').value = ''; toast('已清空粘贴框'); }
         break;
@@ -1114,6 +1171,7 @@
 
   function onInput(e) {
     var el = e.target;
+    if (el && el.id === 'importFile') { handleImportFile(el); return; }
     if (!draft) return;
     var f = el.getAttribute && el.getAttribute('data-f');
     var sf = el.getAttribute && el.getAttribute('data-sf');
