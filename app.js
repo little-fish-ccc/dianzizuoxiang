@@ -1,5 +1,5 @@
 /* =============================================================
- * 电子佐飨 · UI 层 app.js   v20261129c
+ * 电子佐飨 · UI 层 app.js   v20261129d
  * 依赖 store.js（window.DZZX）
  * ============================================================= */
 (function () {
@@ -27,7 +27,7 @@
   var detailRef = null;  // 当前详情 {sec,id}
 
   var SEC_LABEL = { snacks: '电子榨菜', anime: '番', screen: '影视剧', others: '其他', friends: '动画友人帐' };
-  var STAGE_LABEL = { now: '现在时', future: '将来时', past: '过去时', dig: '挖一挖' };
+  var STAGE_LABEL = { now: '现在时', future: '将来时', past: '过去时', dig: '挖一挖', drop: '已放弃' };
   var CH_LABEL = { online: '在线看', cloud: '留存至网盘', disk: '留存至硬盘' };
   var WP_LABEL = { cinema: '影院看', online: '线上看' };
 
@@ -91,8 +91,8 @@
     var st = S.stats();
     var sub = $('brandSub');
     if (sub) {
-      sub.textContent = '榨菜 ' + st.snacks + ' · 番 ' + (st.anime.now + st.anime.future + st.anime.past + st.anime.dig) +
-        ' · 影视 ' + (st.screen.now + st.screen.future + st.screen.past + st.screen.dig) +
+      sub.textContent = '榨菜 ' + st.snacks + ' · 番 ' + stageTotal(st.anime) +
+        ' · 影视 ' + stageTotal(st.screen) +
         ' · 友人 ' + st.friends;
     }
   }
@@ -195,11 +195,19 @@
   }
 
   /* ---------------- 2/3/4. 番 · 影视剧 · 其他 ---------------- */
+
+  /** 某栏目所有时态之和（含「已放弃」，避免新增时态后统计漏算） */
+  function stageTotal(o) {
+    var n = 0;
+    S.STAGES.forEach(function (s) { n += (o && o[s.k]) || 0; });
+    return n;
+  }
+
   function renderStageView(sec) {
     var stage = state.stage[sec];
     var h = [];
     var cnt = {};
-    ['now', 'future', 'past', 'dig'].forEach(function (k) { cnt[k] = S.byStage(sec, k).length; });
+    S.STAGES.forEach(function (s) { cnt[s.k] = S.byStage(sec, s.k).length; });
 
     h.push('<div class="sub-tabs">');
     S.STAGES.forEach(function (s) {
@@ -236,7 +244,9 @@
     if (stage === 'dig') h.push(digScreenHTML(sec, arr));
 
     if (!arr.length) {
-      h.push('<div class="empty">' + STAGE_LABEL[stage] + '还是空的<br><span class="tiny">点右下角 ＋ 添加</span></div>');
+      var emptyMain = stage === 'drop' ? '还没有放弃的条目' : STAGE_LABEL[stage] + '还是空的';
+      var emptyHint = stage === 'drop' ? '不打算继续看的，标成已放弃就收进这里' : '点右下角 ＋ 添加';
+      h.push('<div class="empty">' + emptyMain + '<br><span class="tiny">' + emptyHint + '</span></div>');
     } else {
       arr.forEach(function (it) { h.push(itemCard(sec, it)); });
     }
@@ -355,6 +365,7 @@
     var si = S.scoreInfo(it.score);
     var isNow = it.stage === 'now';
     var isPast = it.stage === 'past';
+    var isDrop = it.stage === 'drop';
     var isFutureDig = it.stage === 'future' || it.stage === 'dig';
 
     h.push('<div class="item">');
@@ -394,11 +405,13 @@
     }
     if (place) h.push('<span class="chip place">' + esc(place) + '</span>');
 
-    // 看没看完：现在时显示"未看完"（可点击，无✓）；过去时显示"已看完"
+    // 看没看完：现在时显示"未看完"（可点击，无✓）；过去时显示"已看完"；放弃显示"已放弃"
     if (isNow) {
       h.push('<span class="chip finish" data-act="finish" data-sec="' + sec + '" data-id="' + it.id + '">未看完</span>');
     } else if (isPast) {
       h.push('<span class="chip done">已看完</span>');
+    } else if (isDrop) {
+      h.push('<span class="chip drop">已放弃</span>');
     }
 
     // 编辑：小字放标题右侧
@@ -414,19 +427,27 @@
       if (it.rewatch) meta.push('🔁 想二刷');
     } else if (isFutureDig) {
       if (it.intro) meta.push(esc(cut(it.intro, 70)));
+    } else if (isDrop) {
+      if (it.startDate) meta.push('▶ ' + esc(it.startDate) + ' 开始');
+      if (it.intro) meta.push(esc(cut(it.intro, 70)));
     }
     if (it.thoughts.length) meta.push('💬 ' + it.thoughts.length);
     if (sec === 'anime' && S.isEnrolled(it.id)) meta.push('📖 友人帐');
     if (meta.length) h.push('<div class="meta">' + meta.map(function (m) { return '<span>' + m + '</span>'; }).join('') + '</div>');
 
-    // 底部操作：现在时按钮已移到标题行，底部只保留将来/过去的主要操作
-    if (isFutureDig || isPast) {
+    // 底部操作
+    if (isDrop) {
+      h.push('<div class="bar">');
+      h.push('<button class="btn sm primary" data-act="reopen" data-sec="' + sec + '" data-id="' + it.id + '">↩ 重新开看</button>');
+      h.push('<button class="btn sm ghost" data-act="detail" data-sec="' + sec + '" data-id="' + it.id + '">详情</button>');
+      h.push('</div>');
+    } else {
       h.push('<div class="bar">');
       if (isFutureDig) {
         h.push('<button class="btn sm primary" data-act="promote" data-sec="' + sec + '" data-id="' + it.id + '">▶ 转到现在时</button>');
         h.push('<button class="btn sm" data-act="swap-stage" data-sec="' + sec + '" data-id="' + it.id + '" data-v="' +
           (it.stage === 'future' ? 'dig' : 'future') + '">→ ' + (it.stage === 'future' ? '挖一挖' : '将来时') + '</button>');
-      } else {
+      } else if (isPast) {
         h.push('<button class="btn sm' + (it.rewatch ? ' primary' : '') + '" data-act="tog-rw" data-sec="' + sec +
           '" data-id="' + it.id + '">🔁 ' + (it.rewatch ? '想二刷' : '标记二刷') + '</button>');
         if (sec === 'anime') {
@@ -435,6 +456,7 @@
         }
         h.push('<button class="btn sm ghost" data-act="detail" data-sec="' + sec + '" data-id="' + it.id + '">详情</button>');
       }
+      h.push('<button class="btn sm drop-btn" data-act="drop" data-sec="' + sec + '" data-id="' + it.id + '">🚫 放弃</button>');
       h.push('</div>');
     }
 
@@ -768,7 +790,7 @@
     }).join('') + '</div>');
 
     // 评分展示
-    if (S.SCORABLE[sec] && (it.stage === 'now' || it.stage === 'past')) {
+    if (S.SCORABLE[sec] && (it.stage === 'now' || it.stage === 'past' || it.stage === 'drop')) {
       var si = S.scoreInfo(it.score);
       h.push('<div class="score-view">');
       S.SCORE_KEYS.forEach(function (k) {
@@ -787,13 +809,18 @@
       h.push('<button class="btn sm' + (it.planRewatch ? ' primary' : '') + '" data-act="tog-prw" data-id="' + id + '">' + (it.planRewatch ? '🔁 已计划二刷' : '🔁 计划二刷') + '</button>');
     }
     if (sec !== 'snacks' && sec !== 'friends') {
-      if (it.stage === 'future' || it.stage === 'dig') {
-        h.push('<button class="btn sm primary" data-act="promote" data-sec="' + sec + '" data-id="' + id + '">▶ 转到现在时</button>');
-      } else if (it.stage === 'now') {
-        h.push('<button class="btn sm primary" data-act="finish" data-sec="' + sec + '" data-id="' + id + '">✅ 看完归档</button>');
+      if (it.stage === 'drop') {
+        h.push('<button class="btn sm primary" data-act="reopen" data-sec="' + sec + '" data-id="' + id + '">↩ 重新开看</button>');
       } else {
-        h.push('<button class="btn sm" data-act="tog-rw" data-sec="' + sec + '" data-id="' + id + '">🔁 ' + (it.rewatch ? '取消二刷' : '想二刷') + '</button>');
-        h.push('<button class="btn sm" data-act="reopen" data-sec="' + sec + '" data-id="' + id + '">↩ 重新开看</button>');
+        if (it.stage === 'future' || it.stage === 'dig') {
+          h.push('<button class="btn sm primary" data-act="promote" data-sec="' + sec + '" data-id="' + id + '">▶ 转到现在时</button>');
+        } else if (it.stage === 'now') {
+          h.push('<button class="btn sm primary" data-act="finish" data-sec="' + sec + '" data-id="' + id + '">✅ 看完归档</button>');
+        } else {
+          h.push('<button class="btn sm" data-act="tog-rw" data-sec="' + sec + '" data-id="' + id + '">🔁 ' + (it.rewatch ? '取消二刷' : '想二刷') + '</button>');
+          h.push('<button class="btn sm" data-act="reopen" data-sec="' + sec + '" data-id="' + id + '">↩ 重新开看</button>');
+        }
+        h.push('<button class="btn sm drop-btn" data-act="drop" data-sec="' + sec + '" data-id="' + id + '">🚫 放弃</button>');
       }
       if (sec === 'anime') {
         h.push('<button class="btn sm" data-act="enroll" data-sec="' + sec + '" data-id="' + id + '">📖 ' +
@@ -866,9 +893,9 @@
     var h = ['<div class="sheet-head"><h3>数据</h3><button class="icon-btn" data-act="close">✕</button></div>'];
     h.push('<div class="stat-row">' +
       '<div class="stat"><b>' + st.snacks + '</b><span>榨菜</span></div>' +
-      '<div class="stat"><b>' + (st.anime.now + st.anime.future + st.anime.past + st.anime.dig) + '</b><span>番</span></div>' +
-      '<div class="stat"><b>' + (st.screen.now + st.screen.future + st.screen.past + st.screen.dig) + '</b><span>影视剧</span></div>' +
-      '<div class="stat"><b>' + (st.others.now + st.others.future + st.others.past + st.others.dig) + '</b><span>其他</span></div>' +
+      '<div class="stat"><b>' + stageTotal(st.anime) + '</b><span>番</span></div>' +
+      '<div class="stat"><b>' + stageTotal(st.screen) + '</b><span>影视剧</span></div>' +
+      '<div class="stat"><b>' + stageTotal(st.others) + '</b><span>其他</span></div>' +
       '<div class="stat"><b>' + st.friends + '</b><span>友人</span></div></div>');
     h.push('<div class="sub-block" style="background:var(--blue-l);border-color:rgba(126,156,162,.45)">');
     h.push('<div class="bt" style="color:var(--blue-d)">① 当前数据（只读，可复制 / 下载备份）</div>');
@@ -1070,6 +1097,12 @@
         state.view = sec; state.stage[sec] = 'past';
         if (!$('sheet').classList.contains('hidden')) closeSheet();
         render(); toast('已归档到过去时');
+        break;
+      case 'drop':
+        S.moveStage(sec, id, 'drop');
+        state.view = sec; state.stage[sec] = 'drop';
+        if (!$('sheet').classList.contains('hidden')) closeSheet();
+        render(); toast('已放弃，收进「已放弃」');
         break;
       case 'reopen':
         S.reopen(sec, id);

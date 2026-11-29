@@ -1,4 +1,4 @@
-/* 电子佐飨 · 样式层   v20261129c */
+/* 电子佐飨 · 样式层   v20261129d */
 /* 春日色卡（淡化版）：不用最深绿 #457635，整体低饱和高明度 */
 
 :root{
@@ -195,13 +195,13 @@ label{display:block;margin:0 0 6px;font-size:13px;color:var(--txt2);font-weight:
 
 /* 子导航：四个时态排在一行，可横向滚动 */
 .sub-tabs{
-  display:flex;gap:5px;flex-wrap:nowrap;overflow-x:auto;margin-bottom:12px;
+  display:flex;gap:4px;flex-wrap:nowrap;overflow-x:auto;margin-bottom:12px;
   scrollbar-width:none;padding-bottom:2px;
   -webkit-overflow-scrolling:touch;
 }
 .sub-tabs::-webkit-scrollbar{display:none}
 .sub-tab{
-  flex:none;padding:5px 10px;border-radius:999px;font-size:11px;
+  flex:none;padding:5px 6px;border-radius:999px;font-size:11px;
   border:1px solid var(--bd);background:#fff;color:var(--txt2);
   white-space:nowrap;
 }
@@ -312,6 +312,7 @@ label{display:block;margin:0 0 6px;font-size:13px;color:var(--txt2);font-weight:
 .item .head-actions .chip.finish{background:var(--P5);border-color:var(--P3);color:var(--P1);cursor:pointer}
 .item .head-actions .chip.finish:active{background:var(--P4)}
 .item .head-actions .chip.done{background:var(--G5);border-color:var(--G3);color:var(--txt)}
+.item .head-actions .chip.drop{background:#F3F1EC;border-color:#DFDAD0;color:#8B8474}
 .item .head-actions .chip.pin{background:var(--G1);border-color:var(--G1);color:#fff;font-weight:600}
 .item .head-actions .chip.edit{background:#fff;border-color:var(--bd);color:var(--txt3);cursor:pointer}
 .item .head-actions .chip.edit:active{background:var(--bg)}
@@ -376,6 +377,10 @@ label{display:block;margin:0 0 6px;font-size:13px;color:var(--txt2);font-weight:
 .btn.sm{padding:5px 10px;font-size:12px;border-radius:10px}
 .btn.ghost{background:var(--Y4);border-color:var(--Y2);color:var(--txt2)}
 .btn.danger{background:#fff;border-color:var(--danger);color:var(--danger)}
+
+/* 「放弃」：低调样式，避免误点，但按下时给出红色反馈 */
+.btn.drop-btn{background:#fff;border-color:var(--bd);color:var(--txt3)}
+.btn.drop-btn:active{color:var(--danger);border-color:var(--danger)}
 
 /* 文件导入 */
 .btn.file-pick{
