@@ -20,13 +20,17 @@
     '随便看看'
   ];
 
-  // 四个时态分区
+  // 五个时态分区
   var STAGES = [
     { k: 'now', label: '现在时', icon: '▶' },
     { k: 'future', label: '将来时', icon: '⏳' },
     { k: 'past', label: '过去时', icon: '📦' },
-    { k: 'dig', label: '挖一挖', icon: '⛏' }
+    { k: 'dig', label: '挖一挖', icon: '⛏' },
+    { k: 'drop', label: '已放弃', icon: '🚫' }
   ];
+
+  // 普通时态（不含「已放弃」——放弃是终态，不参与时态迁移）
+  var ACTIVE_STAGES = ['now', 'future', 'past', 'dig'];
 
   // 五维评分，各 20 分，满分 100
   var SCORE_KEYS = [
@@ -200,7 +204,7 @@
     var out = {
       id: it.id || uid(sec),
       title: it.title || '',
-      stage: ['now', 'future', 'past', 'dig'].indexOf(it.stage) >= 0 ? it.stage : 'now',
+      stage: STAGES.map(function (s) { return s.k; }).indexOf(it.stage) >= 0 ? it.stage : 'now',
       kind: it.kind || (sec === 'screen' ? '电影' : (sec === 'others' ? '综合' : '')),
       intro: it.intro || '',              // 介绍语（将来时 / 挖一挖，转移后保留）
       startDate: it.startDate || '',
@@ -336,8 +340,16 @@
    * 只有「原本勾了已看完、现在取消勾选」才把过去时退回现在时。
    * 单纯指定 stage='past'（导入、编辑页选时态、批量录入）必须尊重——
    * 否则条目会被静默改成 now，用户在过去时里就再也找不到它（表现为「内容不见了」）。
+   *
+   * 「已放弃」是终态，优先级高于归档规则：放弃的条目一定没看完，
+   * 所以要先把 finished 清掉，否则会被下面的归档逻辑又推回过去时。
    */
   function applyFinishRule(it, prev) {
+    if (it.stage === 'drop') {
+      it.finished = false;
+      it.archivedAt = '';
+      return it;
+    }
     if (it.finished) {
       if (it.stage !== 'past') it.stage = 'past';
       if (!it.endDate) it.endDate = today();
@@ -678,13 +690,17 @@
   }
 
   function stats() {
-    var count = function (sec, stage) { return byStage(sec, stage).length; };
+    var stageCounts = function (sec) {
+      var o = {};
+      STAGES.forEach(function (s) { o[s.k] = byStage(sec, s.k).length; });
+      return o;
+    };
     return {
       snacks: list('snacks').length,
       friends: list('friends').length,
-      anime: { now: count('anime', 'now'), future: count('anime', 'future'), past: count('anime', 'past'), dig: count('anime', 'dig') },
-      screen: { now: count('screen', 'now'), future: count('screen', 'future'), past: count('screen', 'past'), dig: count('screen', 'dig') },
-      others: { now: count('others', 'now'), future: count('others', 'future'), past: count('others', 'past'), dig: count('others', 'dig') }
+      anime: stageCounts('anime'),
+      screen: stageCounts('screen'),
+      others: stageCounts('others')
     };
   }
 
