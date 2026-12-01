@@ -612,6 +612,10 @@ label{display:block;margin:0 0 6px;font-size:13px;color:var(--txt2);font-weight:
   border:1px solid rgba(255,255,255,.12);
 }
 
+/* 辅助文字：这类 class 之前只在 JS 里用、样式没落地，补上免得提示看起来像正文 */
+.muted{color:var(--txt2)}
+.tiny{font-size:12px}
+
 /* 滚动条 */
 ::-webkit-scrollbar{width:6px;height:6px}
 ::-webkit-scrollbar-thumb{background:var(--G4);border-radius:4px}

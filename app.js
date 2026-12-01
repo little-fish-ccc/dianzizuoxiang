@@ -435,30 +435,25 @@
     if (sec === 'anime' && S.isEnrolled(it.id)) meta.push('📖 友人帐');
     if (meta.length) h.push('<div class="meta">' + meta.map(function (m) { return '<span>' + m + '</span>'; }).join('') + '</div>');
 
-    // 底部操作
+    // 底部操作（「放弃」只在编辑页的时态里选，卡片上不放，避免滑动误触）
+    var acts = [];
     if (isDrop) {
-      h.push('<div class="bar">');
-      h.push('<button class="btn sm primary" data-act="reopen" data-sec="' + sec + '" data-id="' + it.id + '">↩ 重新开看</button>');
-      h.push('<button class="btn sm ghost" data-act="detail" data-sec="' + sec + '" data-id="' + it.id + '">详情</button>');
-      h.push('</div>');
-    } else {
-      h.push('<div class="bar">');
-      if (isFutureDig) {
-        h.push('<button class="btn sm primary" data-act="promote" data-sec="' + sec + '" data-id="' + it.id + '">▶ 转到现在时</button>');
-        h.push('<button class="btn sm" data-act="swap-stage" data-sec="' + sec + '" data-id="' + it.id + '" data-v="' +
-          (it.stage === 'future' ? 'dig' : 'future') + '">→ ' + (it.stage === 'future' ? '挖一挖' : '将来时') + '</button>');
-      } else if (isPast) {
-        h.push('<button class="btn sm' + (it.rewatch ? ' primary' : '') + '" data-act="tog-rw" data-sec="' + sec +
-          '" data-id="' + it.id + '">🔁 ' + (it.rewatch ? '想二刷' : '标记二刷') + '</button>');
-        if (sec === 'anime') {
-          h.push('<button class="btn sm" data-act="enroll" data-sec="' + sec + '" data-id="' + it.id + '">📖 ' +
-            (S.isEnrolled(it.id) ? '已收录' : '收进友人帐') + '</button>');
-        }
-        h.push('<button class="btn sm ghost" data-act="detail" data-sec="' + sec + '" data-id="' + it.id + '">详情</button>');
+      acts.push('<button class="btn sm primary" data-act="reopen" data-sec="' + sec + '" data-id="' + it.id + '">↩ 重新开看</button>');
+      acts.push('<button class="btn sm ghost" data-act="detail" data-sec="' + sec + '" data-id="' + it.id + '">详情</button>');
+    } else if (isFutureDig) {
+      acts.push('<button class="btn sm primary" data-act="promote" data-sec="' + sec + '" data-id="' + it.id + '">▶ 转到现在时</button>');
+      acts.push('<button class="btn sm" data-act="swap-stage" data-sec="' + sec + '" data-id="' + it.id + '" data-v="' +
+        (it.stage === 'future' ? 'dig' : 'future') + '">→ ' + (it.stage === 'future' ? '挖一挖' : '将来时') + '</button>');
+    } else if (isPast) {
+      acts.push('<button class="btn sm' + (it.rewatch ? ' primary' : '') + '" data-act="tog-rw" data-sec="' + sec +
+        '" data-id="' + it.id + '">🔁 ' + (it.rewatch ? '想二刷' : '标记二刷') + '</button>');
+      if (sec === 'anime') {
+        acts.push('<button class="btn sm" data-act="enroll" data-sec="' + sec + '" data-id="' + it.id + '">📖 ' +
+          (S.isEnrolled(it.id) ? '已收录' : '收进友人帐') + '</button>');
       }
-      h.push('<button class="btn sm drop-btn" data-act="drop" data-sec="' + sec + '" data-id="' + it.id + '">🚫 放弃</button>');
-      h.push('</div>');
+      acts.push('<button class="btn sm ghost" data-act="detail" data-sec="' + sec + '" data-id="' + it.id + '">详情</button>');
     }
+    if (acts.length) h.push('<div class="bar">' + acts.join('') + '</div>');
 
     h.push('</div>');
     return h.join('');
@@ -601,7 +596,11 @@
         h.push('</select></div>');
       }
 
-      if (d.stage === 'future' || d.stage === 'dig') {
+      if (d.stage === 'drop') {
+        // 放弃 ⇒ 只留一句说明 + 已填的评分，别让它看起来还像在追
+        h.push('<div class="muted tiny" style="margin:-4px 0 14px">保存后收进「已放弃」栏；想继续看就改回「现在时」。</div>');
+        if (S.SCORABLE[sec] && S.scoreInfo(d.score).filled) h.push(scoreBlock(d));
+      } else if (d.stage === 'future' || d.stage === 'dig') {
         h.push('<div class="field"><label>介绍语' + (d.stage === 'dig' ? '（种草来源、什么时候掏出来看）' : '（下一季度想看的理由）') +
           '</label><textarea data-f="intro" placeholder="转到现在时后这段会保留">' + esc(d.intro) + '</textarea></div>');
       } else {
@@ -723,6 +722,8 @@
     if (sec !== 'snacks' && sec !== 'friends' && saved) {
       if (saved.stage === 'past' && d.finished) {
         msg = '已看完，自动归档到过去时';
+      } else if (saved.stage === 'drop') {
+        msg = '已放弃，收进「已放弃」';
       }
       state.stage[sec] = saved.stage;   // 视图跟到条目所在时态
     }
@@ -820,7 +821,6 @@
           h.push('<button class="btn sm" data-act="tog-rw" data-sec="' + sec + '" data-id="' + id + '">🔁 ' + (it.rewatch ? '取消二刷' : '想二刷') + '</button>');
           h.push('<button class="btn sm" data-act="reopen" data-sec="' + sec + '" data-id="' + id + '">↩ 重新开看</button>');
         }
-        h.push('<button class="btn sm drop-btn" data-act="drop" data-sec="' + sec + '" data-id="' + id + '">🚫 放弃</button>');
       }
       if (sec === 'anime') {
         h.push('<button class="btn sm" data-act="enroll" data-sec="' + sec + '" data-id="' + id + '">📖 ' +
@@ -1220,6 +1220,10 @@
     else if (f === 'rewatchCount') draft.data[f] = Number(el.value || 0);
     else if (f === 'score' && draft.sec === 'friends') draft.data[f] = el.value === '' ? null : Number(el.value);
     else draft.data[f] = el.value;
+    /* 手动把时态改到「现在时」＝ 还要接着看，顺手取消「已看完」；
+       不清这一下，保存时归档规则会把它推回过去时，用户看到「选了现在时却存进过去时」。
+       注意只在用户主动切时态时清，勾「已看完」本身仍是合法归档路径。 */
+    if (f === 'stage' && el.value === 'now' && draft.data.finished) draft.data.finished = false;
     if (el.getAttribute('data-re') === '1') renderEditor();
   }
 
